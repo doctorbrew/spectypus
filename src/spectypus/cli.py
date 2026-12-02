@@ -159,7 +159,8 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"output": str(args.output.resolve()), "objects": len(summary["objects"]), 'tns': summary.get('tns'),
                           "runs": summary["run_counts"], "all_runs_terminal": summary["all_runs_terminal"],
                           "html": summary["report"]["path"],
-                          "invocation": summary.get("invocation")}, sort_keys=True))
+                          "invocation": summary.get("invocation"),
+                          "efospec_refresh": summary.get("efospec_refresh")}, sort_keys=True))
         # A deliberate --max-runs subset is a valid partial invocation; failures
         # and scientific input blocks still produce a nonzero command status.
         failures = summary["run_counts"].get("failed", 0) + summary["run_counts"].get("invalid_evidence", 0)

@@ -264,6 +264,8 @@ def summarize_output(output: Path, *, tns: bool = False, refresh_tns: bool = Fal
         summary = _summarize(plan, output, display=display)
         if metadata is not None:
             summary['tns'] = metadata
+        from .efospec_refresh import refresh_local_logs
+        summary['efospec_refresh'] = refresh_local_logs(plan, output)
         return summary
 
 
@@ -304,4 +306,7 @@ def run_batch(manifest: Path, config: Path | dict, output: Path, *, targets: Pat
         if metadata is not None:
             summary['tns'] = metadata
         write_json(output / "summary.json", summary)
+        if execute:
+            from .efospec_refresh import refresh_local_logs
+            summary["efospec_refresh"] = refresh_local_logs(plan, output)
         return summary

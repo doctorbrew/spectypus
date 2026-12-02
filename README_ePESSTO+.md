@@ -36,3 +36,14 @@ It updates automatically; no server is needed for viewing or saving the log.
 For single-match JPGs, select each tool's configuration/rank in the final log and
 click **Make plots**. Choose the report folder when prompted, or save the downloads there.
 All options: `spectypus night --help`.
+
+### Local EFOSpec nightly refresh
+
+When the initial EFOSpec nightly HTML registers a local refresh endpoint,
+`spectypus night`, `run`, and `summarize` automatically update its saved handover
+snapshot at completion. Click **Refresh Spectypus results** in the existing local
+nightly HTML to show the results without losing draft edits. This uses EFOSpec
+input provenance; plain filename-only inputs need an explicit connection.
+Changed reductions require a new nightly report. Refresh failures appear under
+`efospec_refresh` in the command result and do not invalidate saved fits.
+No automatic GitHub publication, reduction, refitting or HTML rebuild occurs.
