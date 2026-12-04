@@ -59,6 +59,8 @@ def resolve_selections(output, log):
     names = export_names(list(records.values()))
     selected = []
     for row in rows:
+        if row.get('included') is False:
+            continue
         record = records[row['key']]
         choices = row.get('plot_selections', {})
         if not isinstance(choices, dict) or set(choices) - set(ENGINES):

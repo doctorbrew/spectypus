@@ -29,6 +29,7 @@
     if (log.report_identity !== baseline.identity || log.schema !== 'spectypus-night-log/1') throw Error('Wrong report selection');
     const found = [], names = new Set();
     for (const row of log.rows) {
+      if (row.included === false) continue;
       const record = baseline.records.find(r => `c${r.campaign}:${r.source.spectrum_id}` === row.key);
       if (!record) throw Error('Unknown spectrum selection');
       for (const [engine, choice] of Object.entries(row.plot_selections || {})) {

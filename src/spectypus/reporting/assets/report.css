@@ -27,3 +27,5 @@
   .report-fits { display: block; }
   .fit-card { break-inside: avoid; }
 }
+
+#night-log input[data-include] { width: 18px; height: 18px; cursor: pointer; }

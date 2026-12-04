@@ -485,3 +485,11 @@ sample cannot establish multiclass accuracy or false-positive performance.
 Historical normalized labels are retained alongside explicit native SLSN subtype
 results. Taxonomy /2 fixes generic SAGE `SLSN` with explicit `SLSN-I/II` subtype
 only for new parsing; summarizing old saved attempts does not migrate them.
+
+### Choose sources for the final night log
+
+Use **Include** beside each source, or **Select all** / **Clear selection**.
+**Copy text**, **Download CSV** and **Make plots** use only checked sources.
+**Save log** preserves all edits and inclusion choices for **Load log**; older
+JSON logs without inclusion choices select all sources. No classification is
+automatically excluded as previously classified.

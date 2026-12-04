@@ -25,14 +25,17 @@ function element(id) {
     focus() {}, select() { this.selected = true; }};
 }
 const baseline = {identity:'report', records:[{campaign:0, source:{spectrum_id:'a',object_id:'AT2026agwm'}}]};
+baseline.records.push({campaign:0,source:{spectrum_id:'b',object_id:'AlreadyClassified'}});
 element('#night-log-data').textContent = JSON.stringify(baseline);
 const inputs = ['Name','Type','z','Phase','Survey'].map((field, index) => ({
   ...element(field), dataset:{key:'c0:a',field}, value:['AT2026agwm','old type','0.019','-9.3 d','ATLAS'][index]}));
+inputs.push(...inputs.map(input => ({...input, dataset:{...input.dataset,key:'c0:b'}, value:'AlreadyClassified'})));
+const inclusions = ['a','b'].map(id => ({...element('include-'+id),dataset:{include:'c0:'+id},checked:id==='a'}));
 const context = {console, setTimeout, localStorage:{getItem:()=>null,setItem(){}},
   navigator:{clipboard:{writeText:async text => {
     if (mode !== 'clipboard') throw Error('blocked'); copied = text;
   }}},
-  document:{querySelector:element, querySelectorAll:selector=>selector.includes('select[')?[]:inputs,
+  document:{querySelector:element, querySelectorAll:selector=>selector.includes('[data-include]')?inclusions:selector.includes('select[')?[]:inputs,
     execCommand(command) {
       if (command !== 'copy') throw Error('unexpected command');
       if (mode === 'manual') return false;
@@ -54,6 +57,7 @@ inputs[3].value = '-7 to -4 days';
     text = value['copied'] if mode != 'manual' else value['fallback']['value']
     assert text.splitlines()[0].split() == ['Name', 'Type', 'z', 'Phase', 'Survey']
     assert 'SNIa-03fg or SNIa' in text and '-7 to -4 days' in text
+    assert 'AlreadyClassified' not in text
     assert 'old type' not in text and 'AT2026agwm' not in text
     assert value['baseline']['records'][0]['source']['object_id'] == 'AT2026agwm'
     assert value['fallback']['hidden'] == (mode != 'manual')

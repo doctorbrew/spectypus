@@ -166,7 +166,7 @@ def editable_log(records, identity):
         source, runs = record['source'], record['runs']
         values, _ = summary_values(source, runs)
         ident = f"c{record['campaign']}:{source['spectrum_id']}"
-        row = []
+        row = [f'<input type="checkbox" data-include="{h(ident)}" aria-label="Include {h(values[0])} in final log" checked>']
         for field, value in zip(SUMMARY_HEADERS, values):
             row.append(f'<input aria-label="{h(values[0])} {field}" data-key="{h(ident)}" data-field="{field}" value="{h(value)}">')
         from .rank_table import compact_identity
@@ -190,7 +190,11 @@ def editable_log(records, identity):
         rows.append(row)
     from .selected import export_names
     payload = json.dumps({'identity': identity, 'records': records, 'plot_names': export_names(records)}, ensure_ascii=True).replace('<', chr(92) + 'u003c')
-    return ('<section id="night-log"><h2>Final night log</h2>' + table([*SUMMARY_HEADERS, 'SNID-SAGE match', 'NGSF match'], rows)
+    return ('<section id="night-log"><h2>Final night log</h2>' + '<p>Choose sources to include in copied text, CSV and selected plots. Save log keeps all edits and choices.</p>'
+            + '<div class="log-actions"><button type="button" id="select-all-night-log">Select all</button>'
+            + '<button type="button" id="clear-night-log">Clear selection</button>'
+            + '<span id="night-log-count" role="status"></span></div>'
+            + table(['Include', *SUMMARY_HEADERS, 'SNID-SAGE match', 'NGSF match'], rows)
             + '<div class="log-actions"><button type="button" id="save-night-log" title="Save reviewer edits as a reloadable JSON file">Save log</button>'
             + '<button type="button" id="csv-night-log" title="Export the current edited table as night-log.csv">Download CSV</button>'
             + '<button type="button" id="copy-night-log">Copy text</button>'

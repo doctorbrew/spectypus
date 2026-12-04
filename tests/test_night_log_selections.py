@@ -28,6 +28,7 @@ const inputs = ['Name','Type','z','Phase','Survey'].map((field, i) => ({
   ...element(field), dataset:{key:'c0:a',field}, value:['SN-A','Ia','0.02','+2d','ATLAS'][i]}));
 const selects = ['snid_sage','ngsf'].map(engine => ({...element(engine),
   dataset:{key:'c0:a',engine}, options:['','fixed:1','free:2'].map(value=>({value}))}));
+const inclusions = [{...element('include-a'),dataset:{include:'c0:a'},checked:true}];
 let saved = '', cached = '', posted = null;
 const context = {console, setTimeout, localStorage:{getItem:()=>null,setItem(key,value){cached=value;}},
   window:{showSaveFilePicker:async()=>({createWritable:async()=>({write:async text=>{saved=text;},close:async()=>{}})}),
@@ -40,7 +41,7 @@ const context = {console, setTimeout, localStorage:{getItem:()=>null,setItem(key
         {filename:'PLOT_Classification_NGSF_SN-A.jpg',url:'blob:ngsf'}]};
     }}},
   document:{querySelector:element,
-    querySelectorAll:selector=>selector.includes('select[')?selects:inputs,
+    querySelectorAll:selector=>selector.includes('[data-include]')?inclusions:selector.includes('select[')?selects:inputs,
     createElement:()=>({})},
   fetch:()=>{throw Error('No server or network requests allowed');}};
 vm.runInNewContext(fs.readFileSync(process.argv[2],'utf8'),context);
@@ -51,6 +52,22 @@ async function load(log) {
   selects[0].value='free:2'; selects[1].value='fixed:1'; inputs[1].value='reviewed';
   await element('#save-night-log').handlers.click();
   const log=JSON.parse(saved);
+  assert.equal(log.rows[0].included,true);
+  await element('#clear-night-log').handlers.click();
+  assert.equal(inclusions[0].checked,false);
+  await element('#copy-night-log').handlers.click();
+  assert.match(element('#night-log-status').textContent,/Choose at least one source/);
+  await element('#save-night-log').handlers.click();
+  const excluded=JSON.parse(saved);
+  assert.equal(excluded.rows.length,1);
+  assert.equal(excluded.rows[0].included,false);
+  await element('#select-all-night-log').handlers.click();
+  assert.equal(inclusions[0].checked,true);
+  await load(excluded);
+  assert.equal(inclusions[0].checked,false);
+  await load(log);
+  assert.equal(inclusions[0].checked,true);
+  saved=JSON.stringify(log);
   assert.deepEqual(log.rows[0].plot_selections,{snid_sage:{execution_id:'free',rank:2},ngsf:{execution_id:'fixed',rank:1}});
   selects[0].value=''; selects[1].value=''; inputs[1].value='other';
   await load(log);
@@ -63,8 +80,8 @@ async function load(log) {
   await button.handlers.click({currentTarget:button});
   const result={posted,status:element('#night-log-status').textContent,
     files:element('#night-plot-results').children,disabled:button.disabled,cached:JSON.parse(cached)};
-  const old=JSON.parse(saved); delete old.rows[0].plot_selections;
-  await load(old); assert.equal(selects[0].value,''); assert.equal(selects[1].value,'');
+  const old=JSON.parse(saved); delete old.rows[0].plot_selections; delete old.rows[0].included; inclusions[0].checked=false;
+  await load(old); assert.equal(inclusions[0].checked,true); assert.equal(selects[0].value,''); assert.equal(selects[1].value,'');
   await button.handlers.click({currentTarget:button});
   assert.match(element('#night-log-status').textContent,/Choose a configuration and rank/);
   console.log(JSON.stringify(result));

@@ -3,6 +3,7 @@
   if (!element) return;
   const baseline = JSON.parse(element.textContent);
   const inputs = [...document.querySelectorAll('#night-log input[data-key]')];
+  const inclusions = [...document.querySelectorAll('#night-log input[data-include]')];
   const selections = [...document.querySelectorAll('#night-log select[data-engine]')];
   const status = document.querySelector('#night-log-status');
   const storageKey = 'spectypus-night-log:' + baseline.identity;
@@ -11,7 +12,7 @@
   function collect() {
     const rows = keys.map(key => {
       const record = baseline.records.find(r => `c${r.campaign}:${r.source.spectrum_id}` === key);
-      const row = {key, Name: record.source.object_id};
+      const row = {key, Name: record.source.object_id, included: inclusions.find(i => i.dataset.include === key)?.checked ?? true};
       inputs.filter(i => i.dataset.key === key).forEach(i => row[i.dataset.field] = i.value);
       row.plot_selections = {};
       selections.filter(s => s.dataset.key === key).forEach(s => {
@@ -41,8 +42,24 @@
       if (![...select.options].some(o => o.value === value)) throw Error('Selected match is unavailable in this report');
       return value;
     });
+    const included = inclusions.map(input => {
+      const value = log.rows.find(r => r.key === input.dataset.include).included;
+      if (value !== undefined && typeof value !== 'boolean') throw Error('Invalid inclusion choice');
+      return value !== false;
+    });
+    inclusions.forEach((input, index) => input.checked = included[index]);
     inputs.forEach((input, index) => input.value = values[index]);
     selections.forEach((select, index) => select.value = chosen[index]);
+    updateCount();
+  }
+  function updateCount() {
+    document.querySelector('#night-log-count').textContent = `${inclusions.filter(i => i.checked).length} of ${keys.length} selected`;
+  }
+  function selectedRows() { return collect().rows.filter(row => row.included); }
+  function hasSelection() {
+    if (selectedRows().length) return true;
+    status.textContent = 'Choose at least one source to include';
+    return false;
   }
   function cache() {
     try { localStorage.setItem(storageKey, JSON.stringify(collect())); return true; }
@@ -52,6 +69,13 @@
     const cached = localStorage.getItem(storageKey);
     if (cached) { restore(JSON.parse(cached)); status.textContent = 'Browser draft restored · Save log to keep a file'; }
   } catch { inputs.forEach((input, index) => input.value = original[index]); }
+  updateCount();
+  inclusions.forEach(input => input.addEventListener('change', () => { updateCount(); cache(); }));
+  for (const [id, checked] of [['select-all-night-log', true], ['clear-night-log', false]]) {
+    document.querySelector('#' + id).addEventListener('click', () => {
+      inclusions.forEach(input => input.checked = checked); updateCount(); cache();
+    });
+  }
   [...inputs, ...selections].forEach(input => input.addEventListener('input', () => {
     status.textContent = cache() ? 'Draft saved in browser · Save log to keep a file' : 'Unsaved changes · Save log to keep a file';
   }));
@@ -77,14 +101,16 @@
     download(text, 'night-log.json', 'application/json'); cache(); status.textContent = 'Reviewer log download prepared';
   });
   document.querySelector('#csv-night-log').addEventListener('click', () => {
+    if (!hasSelection()) return;
     const columns = ['Name','Type','z','Phase','Survey'];
     const cell = value => '"' + String(value).replaceAll('"','""') + '"';
-    const rows = [columns, ...collect().rows.map(row => columns.map(c => row[c]))];
+    const rows = [columns, ...selectedRows().map(row => columns.map(c => row[c]))];
     download(rows.map(row => row.map(cell).join(',')).join('\r\n') + '\r\n', 'night-log.csv', 'text/csv');
   });
   document.querySelector('#copy-night-log').addEventListener('click', async () => {
+    if (!hasSelection()) return;
     const columns = ['Name','Type','z','Phase','Survey'];
-    const rows = [columns, ...collect().rows.map(row => columns.map(c => String(row[c]).replace(/\s+/g, ' ').trim()))];
+    const rows = [columns, ...selectedRows().map(row => columns.map(c => String(row[c]).replace(/\s+/g, ' ').trim()))];
     const widths = columns.map((_, i) => Math.max(...rows.map(row => row[i].length)));
     const text = rows.map(row => row.map((cell, i) => cell.padEnd(widths[i])).join('  ').trimEnd()).join('\n');
     const fallback = document.querySelector('#night-log-copy-text');
@@ -110,8 +136,9 @@
     event.target.value = '';
   });
   document.querySelector('#make-night-plots').addEventListener('click', async event => {
+    if (!hasSelection()) return;
     const log = collect();
-    if (!log.rows.some(row => Object.keys(row.plot_selections).length)) {
+    if (!log.rows.some(row => row.included && Object.keys(row.plot_selections).length)) {
       status.textContent = 'Choose a configuration and rank for SNID-SAGE or NGSF first'; return;
     }
     const button = event.currentTarget;
