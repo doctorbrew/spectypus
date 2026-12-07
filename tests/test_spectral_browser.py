@@ -115,17 +115,17 @@ def test_named_legends_preserve_zero_unknown_and_conflicting_phases():
     from spectral_atlas_top5_figures import legend_labels
     candidate = {'template': 'Ic/1998bw/spectrum_epoch_1', 'phase_days': -2.5, 'native_class': 'Ic', 'native_subtype': ''}
     request = {'source': {'object_id': 'SN2018avk', 'phase_rest_days': 0}}
-    assert legend_labels(request, candidate) == ('SN2018avk (+0.0 d rest)', 'SN1998bw (-2.5d) - Ic at z=unknown')
+    assert legend_labels(request, candidate) == ('SN2018avk (phase unknown)', 'SN1998bw (-2.5d) - Ic')
     request['source'].pop('phase_rest_days')
     assert 'phase unknown' in legend_labels(request, candidate)[0]
-    request['phase_context'] = {'references': [{'kind': 'maximum', 'rest_days': -3.}, {'kind': 'maximum', 'rest_days': -5.}]}
+    request['phase_context'] = {'references': [{'kind': 'maximum', 'band': 'g', 'mjd': 58003.}, {'kind': 'maximum', 'band': 'g', 'mjd': 58005.}]}
     assert 'phase ambiguous' in legend_labels(request, candidate)[0]
     request['phase_context']['references'] = [{'kind': 'discovery', 'rest_days': 6.}]
     assert 'phase unknown' in legend_labels(request, candidate)[0]
     candidate['template'] = 'Ia 02es-like/iPTF14atg/ALFOSC phase-band : -2.5B'
-    assert legend_labels(request, candidate)[1] == 'iPTF14atg (-2.5d) - Ic at z=unknown'
+    assert legend_labels(request, candidate)[1] == 'iPTF14atg (-2.5d) - Ic'
     candidate['template'] = 'LSQ14mo_epoch_2'
-    assert legend_labels(request, candidate)[1] == 'LSQ14mo (-2.5d) - Ic at z=unknown'
+    assert legend_labels(request, candidate)[1] == 'LSQ14mo (-2.5d) - Ic'
 
 
 def test_ten_angstrom_sg_includes_tellurics_and_preserves_raw_layer():
@@ -195,7 +195,7 @@ def test_match_grid_plots_full_input_including_fitter_masked_regions():
     fig, diagnostics = create_figure(request)
     try:
         assert 'fixed-z (z=0.132)' in fig._suptitle.get_text()
-        assert all('at z=0.131' in panel['legend_labels'][1] for panel in diagnostics)
+        assert all('at z=' not in panel['legend_labels'][1] for panel in diagnostics)
         for index, ax in enumerate(fig.axes):
             assert ax.get_subplotspec().get_gridspec().get_geometry() == (3, 2)
             np.testing.assert_allclose(np.diff(ax.xaxis.get_majorticklocs()), 1000.)
@@ -224,7 +224,7 @@ def test_match_grid_plots_full_input_including_fitter_masked_regions():
     fig, diagnostics = create_figure(request)
     try:
         assert 'fixed-z (z=0.132)' in fig._suptitle.get_text()
-        assert all('at z=0.131' in panel['legend_labels'][1] for panel in diagnostics)
+        assert all('at z=' not in panel['legend_labels'][1] for panel in diagnostics)
         assert all(p['model_entirely_outside_limits'] for p in diagnostics)
         assert all(any(t.get_text() == 'Saved model outside y-range' for t in ax.texts) for ax in fig.axes)
     finally:

@@ -63,6 +63,23 @@ an explicit template-leakage policy, per-class precision/recall and confusion,
 coverage/abstention, and failure denominators. No calibrated-accuracy claim is
 supported by passing software tests. See [score semantics](USAGE.md).
 
+
+## Compact phase references and nightly selection (2026-12-07)
+
+Target plot phases now use sourced discovery dates (observer frame) or explicit
+named-band peak dates (rest frame), and ignore bare imported phases with an
+unverified zero point. The SN2018avk regression expects g-peak -12.7 rest days,
+not the imported -13.5. Match redshifts appear only for free-z fits.
+The regeneration utility checks frozen evidence and restores nightly pages on
+failure. Full atlas regeneration is a user-run task, not claimed complete here.
+
+EFOSpec nightly ingestion follows the saved displayed science selection across
+retained reductions and checks parent, raw and product hashes. Unselected older
+successes are excluded. The complete checkout passed 343 tests with 10 optional
+skips in the spectypus environment, including regeneration rollback and selection
+integrity checks. No real classifier or historical-report regeneration ran as
+part of this publication.
+
 ## Enlarged-figure downloads (2026-11-26)
 
 The shared viewer downloads the original JPG without re-encoding. All 47

@@ -23,7 +23,7 @@ def test_discovery_legend_and_sourced_flux_units(tmp_path):
     assert flux_label({'flux_unit': 'mJy'}) == 'Flux (mJy)'
     assert legend_labels({'source': row}, {'template': 'SN2007bm', 'native_class': 'Ia',
                          'native_subtype': 'Ia-norm', 'phase_days': -9.3}) == (
-        'AT2026agwm(+2.1d since discovery)', 'SN2007bm (-9.3d) - Ia / Ia-norm at z=unknown')
+        'AT2026agwm (t_disc + 2.1d)', 'SN2007bm (-9.3d) - Ia / Ia-norm')
 
 
 def test_master_cache_and_metadata_refresh_reuse_numerical_request(tmp_path, monkeypatch):
@@ -89,10 +89,43 @@ def test_match_redshift_is_native_not_supplied(z, text):
     candidate = {'template': 'SN2007S', 'phase_days': -4.7,
                  'native_class': 'Ia', 'redshift': z}
     expected = f'SN2007S (-4.7d) - Ia at z={text}'
-    for mode in ('fixed', 'free'):
-        assert legend_labels({'source': source, 'mode': mode}, candidate)[1] == expected
-    assert match_label(candidate) == expected
+    assert legend_labels({'source': source, 'mode': 'free'}, candidate)[1] == expected
+    assert legend_labels({'source': source, 'mode': 'fixed'}, candidate)[1] == 'SN2007S (-4.7d) - Ia'
+    assert match_label(candidate, 'free') == expected
+    assert match_label(candidate, 'fixed') == 'SN2007S (-4.7d) - Ia'
     assert redshift_mode_label('fixed', source) == 'fixed-z (z=0.2)'
     assert redshift_mode_label('free', source) == 'free-z'
     assert redshift_mode_label('fixed', {}) == 'fixed-z (z=unknown)'
     assert redshift_mode_label('fixed', {'redshift': 0.}) == 'fixed-z (z=0)'
+
+
+def test_target_reference_prefers_discovery_then_named_g_peak():
+    from spectypus.reporting.grids import target_phase_label
+    request = {'source': {'object_id': 'SN2018avk', 'mjd': 58242., 'redshift': .132,
+                          'phase_rest_days': -13.5},
+               'phase_context': {'references': [
+                   {'kind': 'maximum', 'band': 'r', 'mjd': 58266.38},
+                   {'kind': 'maximum', 'band': 'g', 'mjd': 58256.36}]}}
+    assert target_phase_label(request) == 't_g,peak - 12.7d rest'
+    request['source']['discovery_mjd'] = 58240.
+    assert target_phase_label(request) == 't_disc + 2.0d'  # no 1/(1+z)
+    request['source']['discovery_mjd'] = 58242.
+    assert target_phase_label(request) == 't_disc + 0.0d'
+    del request['source']['discovery_mjd']
+    request['phase_context']['references'].append({'kind': 'maximum', 'band': 'g', 'mjd': 58257.})
+    assert target_phase_label(request) == 'phase ambiguous'
+    request['phase_context']['references'] = []
+    assert target_phase_label(request) == 'phase unknown'  # imported -13.5 is not a defined reference
+
+
+def test_peak_requires_band_and_redshift_and_supports_single_other_band():
+    from spectypus.reporting.grids import target_phase_label
+    source = {'mjd': 60010., 'redshift': 1.}
+    refs = [{'kind': 'maximum', 'band': 'r', 'mjd': 60000.}]
+    request = {'source': source, 'phase_context': {'references': refs}}
+    assert target_phase_label(request) == 't_r,peak + 5.0d rest'
+    source.pop('redshift')
+    assert target_phase_label(request) == 'phase unknown'
+    source['redshift'] = 0.
+    refs[0]['band'] = 'unspecified band'
+    assert target_phase_label(request) == 'phase unknown'

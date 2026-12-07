@@ -63,21 +63,67 @@ def typing_metadata(manifest: Path, expected_hash: str) -> dict:
     return result
 
 
-def science_exports(folder: Path, pattern: str | None = None) -> list[dict] | None:
+def _nightly_exports(folder, revision, night, pattern):
+    snapshot = read_json(revision/'report-products.json')
+    if snapshot.get('parent_sha256') != file_hash(revision/'reduction/run.json'):
+        raise ValueError('EFOSpec displayed selection parent changed')
+    rows, seen = [], set()
+    for group in snapshot['groups']:
+        source = (folder/group['folder']).resolve()
+        if not source.is_relative_to(folder.resolve()):
+            raise ValueError('EFOSpec retained reduction outside nightly root')
+        manifest = source/'run.json'
+        if file_hash(manifest) != group['manifest_sha256']:
+            raise ValueError('EFOSpec retained reduction manifest changed')
+        run = read_json(manifest)
+        if run.get('night') != night:
+            raise ValueError('EFOSpec retained reduction belongs to another night')
+        selected = set(group.get('results', []))
+        eligible = [r for r in run.get('results', []) if r.get('raw') in selected
+                    and r.get('role') == 'science']
+        if not eligible:
+            continue
+        for record in eligible:
+            raw = record['raw']
+            if raw in seen:
+                raise ValueError('Duplicate raw exposure in EFOSpec displayed selection')
+            seen.add(raw)
+            if not record.get('raw_sha256') or file_hash(Path(raw)) != record['raw_sha256']:
+                raise ValueError('EFOSpec selected raw exposure changed')
+            product = Path(record['product'])
+            product = product if product.is_absolute() else source/product
+            for path in (product, product.with_suffix('.asci')):
+                if not path.resolve().is_relative_to(source):
+                    raise ValueError('EFOSpec selected product outside its reduction')
+                expected = group.get('product_sha256', {}).get(str(path))
+                if not expected or file_hash(path) != expected:
+                    raise ValueError('EFOSpec selected spectrum changed or lacks checksum')
+        rows.extend(science_exports(source, pattern, _selected_raws=selected))
+    if not rows:
+        raise ValueError('no exported EFOSpec science spectra match this selection')
+    if len({r['spectrum_id'] for r in rows}) != len(rows):
+        raise ValueError('duplicate spectrum identities in EFOSpec displayed selection')
+    return sorted(rows, key=lambda row: row['spectrum_id'])
+
+
+def science_exports(folder: Path, pattern: str | None = None, *, _selected_raws=None) -> list[dict] | None:
     """Recognize a nightly root, processing revision, reduction or products folder.
 
-    Only the selected run's science results are eligible. Rescue/archived
-    revisions are not merged, and raw data folders are not reduction outputs.
+    Nightly roots use the hash-verified displayed selection across revisions.
+    Direct revision paths select only that revision; raw folders are not outputs.
     """
     pointer = folder / "nightly" / "current.json"
     if pointer.is_file():
         selection = read_json(pointer)
         revision = (pointer.parent / selection["revision"]).resolve()
-        if revision.parent != pointer.parent or selection.get("night") != folder.name:
+        night = folder.parent.name if folder.name in {"efospec", "efosc"} else folder.name
+        if revision.parent != pointer.parent.resolve() or selection.get("night") != night:
             raise ValueError("invalid EFOSpec nightly revision pointer")
         manifest = revision / "reduction" / "run.json"
         if not manifest.is_file():
             raise ValueError(f"selected EFOSpec revision has no reduction manifest: {manifest}")
+        if (revision/"report-products.json").is_file():
+            return _nightly_exports(folder, revision, night, pattern)
     else:
         candidates = [folder / "run.json", folder / "reduction" / "run.json"]
         if folder.name == "products":
@@ -94,6 +140,8 @@ def science_exports(folder: Path, pattern: str | None = None) -> list[dict] | No
     annotations = typing_metadata(manifest, source_hash)
     rows = []
     for record in run["results"]:
+        if _selected_raws is not None and record.get("raw") not in _selected_raws:
+            continue
         if record.get("role") != "science":
             continue
         if record.get("status") == "PROVISIONAL" or record.get("wavelength_validated") is False:
@@ -130,7 +178,7 @@ def science_exports(folder: Path, pattern: str | None = None) -> list[dict] | No
             raise ValueError('EFOSpec typing metadata object identity mismatch')
         row.update(metadata)
         rows.append(row)
-    if not rows:
+    if not rows and _selected_raws is None:
         raise ValueError("no exported EFOSpec science spectra match this selection")
     if len({r["spectrum_id"] for r in rows}) != len(rows):
         raise ValueError("duplicate spectrum identities in EFOSpec science exports")

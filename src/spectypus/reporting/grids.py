@@ -29,25 +29,49 @@ def native_type_label(candidate):
     return f'{native} / {subtype}' if subtype and subtype != native else native
 
 
-def legend_labels(request, candidate):
+def target_phase_label(request):
+    """Discovery is observer-frame; named-band peak offsets are rest-frame.
+
+    Bare phase_rest_days has no established zero point and is not a reference.
+    Prefer discovery, then a declared preferred peak band (g by default), then
+    a single other named band. Conflicting dates in the chosen band fail closed.
+    """
     from spectypus.phases import number
     source = request['source']
-    phase = number(source.get('phase_rest_days'))
-    return_target = None
-    if number(source.get('discovery_mjd')) is not None and number(source.get('mjd')) is not None:
-        delta = number(source['mjd']) - number(source['discovery_mjd'])
-        return_target = f'{source["object_id"]}({delta:+.1f}d since discovery)'
-    elif phase is not None:
-        target_phase = f'{phase:+.1f} d rest'
-    else:
-        refs = request.get('phase_context', {}).get('references', [])
-        peaks = {round(r['rest_days'], 6) for r in refs
-                 if r['kind'] == 'maximum' and r.get('rest_days') is not None}
-        target_phase = (f'{next(iter(peaks)):+.1f} d rest' if len(peaks) == 1
-                        else 'phase ambiguous' if peaks else 'phase unknown')
-    if return_target is None:
-        return_target = f'{source["object_id"]} ({target_phase})'
-    return return_target, template_label(candidate)
+    mjd, discovery = number(source.get('mjd')), number(source.get('discovery_mjd'))
+    def offset(reference, days, frame=''):
+        sign = '+' if days >= 0 else '-'
+        return f'{reference} {sign} {abs(days):.1f}d{frame}'
+    if mjd is not None and discovery is not None:
+        return offset('t_disc', mjd - discovery)
+    refs = request.get('phase_context', {}).get('references', [])
+    # Some catalogues carry discovery only in the reference list.
+    discoveries = {number(r.get('mjd')) for r in refs if r.get('kind') == 'discovery'} - {None}
+    if mjd is not None and len(discoveries) == 1:
+        return offset('t_disc', mjd - next(iter(discoveries)))
+    if len(discoveries) > 1:
+        return 'phase ambiguous'
+    peaks = {}
+    for ref in refs:
+        band = ref.get('band')
+        date = number(ref.get('mjd'))
+        if ref.get('kind') == 'maximum' and band and band != 'unspecified band' and date is not None:
+            peaks.setdefault(band, set()).add(date)
+    preferred = source.get('phase_peak_band') or 'g'
+    band = preferred if preferred in peaks else next(iter(peaks)) if len(peaks) == 1 else None
+    if band is None:
+        return 'phase ambiguous' if peaks else 'phase unknown'
+    if len(peaks[band]) != 1:
+        return 'phase ambiguous'
+    z = number(source.get('redshift'))
+    if mjd is None or z is None or z <= -1:
+        return 'phase unknown'
+    return offset(f't_{band},peak', (mjd - next(iter(peaks[band]))) / (1 + z), ' rest')
+
+
+def legend_labels(request, candidate):
+    target = f'{request["source"]["object_id"]} ({target_phase_label(request)})'
+    return target, template_label(candidate, request.get('mode'))
 
 
 def redshift_mode_label(mode, source):
@@ -60,7 +84,7 @@ def redshift_mode_label(mode, source):
     return label
 
 
-def template_label(candidate):
+def template_label(candidate, mode=None):
     """Native template identity and fitted z; never substitute the target z."""
     from spectypus.phases import number
     identity = candidate['template']
@@ -71,7 +95,8 @@ def template_label(candidate):
     phase_text = f'{phase:+.1f}d' if phase is not None else 'phase unknown'
     z = number(candidate.get('redshift'))
     z_text = f'{z:.3f}' if z is not None else 'unknown'
-    return f'{name} ({phase_text}) - {native_type_label(candidate)} at z={z_text}'
+    label = f'{name} ({phase_text}) - {native_type_label(candidate)}'
+    return label + f' at z={z_text}' if mode == 'free' else label
 
 
 def smooth_observed(points, width=10.):

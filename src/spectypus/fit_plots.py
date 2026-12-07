@@ -81,9 +81,9 @@ def figure_title(object_name, context, engine, mode):
     return title
 
 
-def match_label(candidate):
+def match_label(candidate, mode=None):
     from spectypus.reporting.grids import template_label
-    return template_label(candidate)
+    return template_label(candidate, mode)
 
 
 def tex(value):
@@ -140,7 +140,7 @@ def render(request_path, directory):
         ax.set_xlabel(r'Observer wavelength (\AA)')
         ax.set_ylabel('Normalized flux' if engine == 'ngsf' else 'Continuum residual flux')
         candidate = curve['candidate']
-        ax.text(.97, .95, tex(match_label(candidate)), transform=ax.transAxes,
+        ax.text(.97, .95, tex(match_label(candidate, mode)), transform=ax.transAxes,
                 ha='right', va='top', fontsize=20,
                 bbox=dict(boxstyle='round,pad=.4', facecolor='white', edgecolor='0.7', alpha=.9))
         if not compact:

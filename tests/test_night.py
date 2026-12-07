@@ -301,3 +301,30 @@ def test_efosc_candidate_host_is_not_adopted(nightly):
     write_json(reduction / 'typing-metadata.json', metadata)
     with pytest.raises(ValueError, match='disagrees'):
         typing_metadata(reduction / 'run.json', metadata['reduction_manifest_sha256'])
+
+
+def test_efospec_root_combines_only_displayed_science_and_checks_hashes(tmp_path):
+    from spectypus.efosc import science_exports
+    root=tmp_path/'2026-12-03'/'efospec'
+    current=root/'nightly/new/reduction';previous=root/'nightly/old/reduction'
+    groups=[]
+    for folder,name in [(current,'ATnew'),(previous,'ATold')]:
+        (folder/'products').mkdir(parents=True)
+        raw=folder/'raw.fits';raw.write_bytes(name.encode())
+        product=folder/'products'/f'{name}.fits';product.write_bytes(b'fits')
+        product.with_suffix('.asci').write_text('4000 1\n5000 2\n')
+        row=dict(raw=str(raw),raw_sha256=file_hash(raw),role='science',object=name,
+                 product=str(product),reference_frame='topocentric',output_wavelength_medium='air')
+        # An older success outside the saved selection must not be resurrected.
+        excluded=dict(row,raw=str(folder/'unselected.fits'),object='do-not-use',product='missing.fits')
+        write_json(folder/'run.json',dict(schema_version=1,night='2026-12-03',
+            method='native_raw_calibration_daily_standards',results=[row,excluded]))
+        groups.append(dict(folder=str(folder.relative_to(root)),manifest_sha256=file_hash(folder/'run.json'),
+            results=[str(raw)],product_sha256={str(p):file_hash(p) for p in (product,product.with_suffix('.asci'))}))
+    write_json(root/'nightly/current.json',dict(night='2026-12-03',revision='new'))
+    write_json(current.parent/'report-products.json',dict(parent_sha256=file_hash(current/'run.json'),groups=groups))
+    assert [r['object_id'] for r in science_exports(root)]==['ATnew','ATold']
+    assert [r['object_id'] for r in science_exports(root,'ATold*')]==['ATold']
+    product=previous/'products/ATold.asci';product.write_text('changed')
+    with pytest.raises(ValueError,match='spectrum changed'):
+        science_exports(root)

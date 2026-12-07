@@ -69,19 +69,20 @@ spectypus night /path/to/spectra
 For EFOSpec, point to the **reduced nightly output**, not its raw `data/DATE`:
 
 ```bash
-spectypus night /path/to/EFOSpec/runs/2026-10-28 \
-  --output /path/to/EFOSpec/data/classifications/2026-10-28
+spectypus night /path/to/EFOSpec/runs/2026-10-28/efospec \
+  --output /path/to/EFOSpec/runs/2026-10-28/efospec/classifications
 ```
 
-Spectypus reads `nightly/current.json` and the selected reduction's `run.json`,
-then uses only exported `role=science` products. It also recognizes the selected
-revision, reduction or products directory directly. Standards, failed reductions,
-archived and rescue revisions are not mixed into the selection. This supports the
-version-1 `native_raw_calibration_daily_standards` export contract; unsupported or
-provisional wavelength conventions fail explicitly. No EFOSpec imports or reductions
-are executed. The source object name, MJD, air/topocentric wavelength convention,
-reduction status and manifest hash are retained. A partial reduction remains a
-partial source selection: successful typing does not recover its missing targets.
+Spectypus reads `nightly/current.json` and the selected revision's
+`report-products.json`, combining the exact science spectra displayed in the
+latest nightly log, including retained and recovered reductions. It verifies
+parent manifests, observing dates, raw hashes and FITS/ASCII product hashes;
+unselected older successes are never restored over newer failures. Standards
+are excluded. Without a saved display selection, it uses the selected reduction.
+Direct revision/reduction/products paths still select just that revision.
+Unsupported or provisional wavelength conventions fail explicitly. No EFOSpec
+imports, reduction, or changes to original spectra occur. Use one output directory
+for the whole observing night.
 
 No per-night configuration or manifest is required. The command reuses engine
 settings in this order: `--config PATH`, `SPECTYPUS_CONFIG`,
@@ -188,7 +189,17 @@ generated. Grids have three rows and two columns, 1000-Å major wavelength ticks
 22-pt axis labels, tick labels and rank text, with 19.8-pt legends. Rank text is
 inset at 7% of the panel width. Legends sit above each panel; the matched name,
 native type and phase stay on one line. Target legends show discovery
-phase as `Name(+2.1d since discovery)`.
+phase as `Name (t_disc + 2.1d)`, using observer-frame observation MJD minus
+discovery MJD (normally the cached TNS date). When discovery is unavailable,
+a named-band catalogue maximum can give `Name (t_g,peak - 12.7d rest)`:
+(observation MJD - peak MJD)/(1 + supplied z). Prefer g when available,
+otherwise a single other named band; `phase_peak_band` can explicitly select
+a different available band. Conflicting dates in that band give `phase ambiguous`.
+A bare imported `phase_rest_days` does not establish a zero point and is not used.
+Unknown reference, band or required redshift gives `phase unknown`.
+Template phases remain the native template spectrum phases, separate from these
+target references. Fixed-z titles show the input z; only free-z template labels
+append `at z=...`.
 Flux labels use declared `flux_unit`
 metadata (EFOSpec's physical-flux export contract supplies erg s⁻¹ cm⁻² Å⁻¹);
 unspecified inputs say “input units” without assuming physical calibration.
@@ -513,6 +524,24 @@ sample cannot establish multiclass accuracy or false-positive performance.
 Historical normalized labels are retained alongside explicit native SLSN subtype
 results. Taxonomy /2 fixes generic SAGE `SLSN` with explicit `SLSN-I/II` subtype
 only for new parsing; summarizing old saved attempts does not migrate them.
+
+
+### Regenerate frozen plots from a source checkout
+
+Activate `conda activate spectypus`, then run `scripts/regenerate_saved_reports.py`
+from this repository. It accepts `--atlas-source OLD --atlas-output NEW` and/or
+`--nightly-output NIGHT`. Use `--workers 8` for the atlas and `--check-only` to
+check paths and plotting dependencies without rendering. LaTeX and dvipng must
+be on PATH. Keep NEW outside OLD, and use a new destination after renderer changes.
+Repeating the same command resumes a partial atlas with an unchanged render contract.
+
+The atlas reuses frozen numerical requests, validates all products and labels,
+and preserves the previous export. The nightly report refreshes in place with a
+backup under `NIGHT-parent/NIGHT-name-compact-label-audit`; frozen source metadata,
+reviewer identity, native candidates and numerical requests must remain unchanged.
+A failed nightly refresh restores its previous top-level files. No classifier,
+preprocessing or TNS request is run. Missing preparation caches fail closed.
+Historical report revisions and any running web server are not modified.
 
 ### Choose sources for the final night log
 

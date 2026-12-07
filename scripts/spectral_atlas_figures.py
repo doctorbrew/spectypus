@@ -32,7 +32,7 @@ def render_spectrum(job):
                 for lo, hi in windows:
                     values[(values[:, 0] >= lo) & (values[:, 0] <= hi), 1] = np.nan
             ax.plot(obs[:, 0], obs[:, 1], color=HIROSHIGE(.05), lw=.8, label='Observed')
-            ax.plot(model[:, 0], model[:, 1], color=HIROSHIGE(.85), lw=1.1, label=tex(template_label(curve['candidate'])))
+            ax.plot(model[:, 0], model[:, 1], color=HIROSHIGE(.85), lw=1.1, label=tex(template_label(curve['candidate'], curve['mode'])))
             for lo, hi in windows:
                 ax.axvspan(lo, hi, color='goldenrod', alpha=.15)
             for line in curve['features']['host_lines']:
