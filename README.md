@@ -61,12 +61,13 @@ spectypus night /path/to/nightly/spectra --display report --output results/night
 For an EFOSpec night, point to the reduced run folder:
 
 ```bash
-spectypus night /path/to/EFOSpec/runs/2026-10-28 \
+spectypus night /path/to/EFOSpec/runs/2026-10-28/efospec \
   --display report --output results/2026-10-28
 ```
 
-EFOSpec inputs automatically select the current science exports and exclude
-standards and old revisions. Open **`index.html`** in your chosen output folder
+EFOSpec nightly inputs select the verified science exports displayed in the
+current log, including retained reductions, and exclude standards and unselected
+older products. Open **`index.html`** in your chosen output folder
 for the Classification Report. Review the matches, edit the final night log and
 save it as JSON/CSV. Use **Make plots** in the final log to export selected matches
 as 300-dpi JPGs, directly from the browser.

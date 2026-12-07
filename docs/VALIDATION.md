@@ -4,6 +4,17 @@ Spectypus is an exploratory spectral-classification pipeline. Native matches
 are candidates for review. Combined support is uncalibrated, dimensionless
 evidence; it is not a probability or a secure classification.
 
+## Release 0.4.0 (2026-12-07)
+
+The release-version suite passed 343 tests with 10 optional skips and one
+dependency deprecation warning in the spectypus environment. A clean core-wheel
+installation outside the checkout passed 77 tests with one optional skip,
+including log evidence, metadata transfer and synthetic nightly planning. The
+installed CLI and package metadata agree on 0.4.0. Wheel/browser assets and source
+archive contents were inspected; internal instructions and generated results are
+excluded. Release artifacts include SHA256 checksums. No real-engine benchmark,
+historical report regeneration or new scientific-accuracy assessment was run.
+
 ## Plot labels (2026-11-25)
 
 The spectypus-environment suite passed 328 tests with 10 optional skips.
