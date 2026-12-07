@@ -35,7 +35,7 @@ const context = {console, setTimeout, localStorage:{getItem:()=>null,setItem(){}
   navigator:{clipboard:{writeText:async text => {
     if (mode !== 'clipboard') throw Error('blocked'); copied = text;
   }}},
-  document:{querySelector:element, querySelectorAll:selector=>selector.includes('[data-include]')?inclusions:selector.includes('select[')?[]:inputs,
+  document:{querySelector:element, querySelectorAll:selector=>selector.includes('[data-redshift]')?[]:selector.includes('[data-include]')?inclusions:selector.includes('select[')?[]:inputs,
     execCommand(command) {
       if (command !== 'copy') throw Error('unexpected command');
       if (mode === 'manual') return false;

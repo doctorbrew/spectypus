@@ -175,13 +175,13 @@ def test_automatic_draft_priority_and_fixed_z_provenance():
              'matches': [{**candidate, 'native_class': kind}]} for name, engine, mode, kind in
             [('a', 'snid_sage', 'free', 'II'), ('b', 'ngsf', 'fixed', 'Ib'), ('c', 'ngsf', 'free', 'Ia')]]
     values, tips = summary_values({'object_id': 'target', 'redshift': .12}, runs)
-    assert values == ['target', 'SNIa', '0.123', '-5 d', '—']
+    assert values == ['target', 'SNIa', '0.123 (NGSF)', '-5 d', '—']
     assert '0.1234567' in tips['redshift']
     values, _ = summary_values({'object_id': 'target', 'redshift': .12}, [runs[1]])
     assert values[2] == '—'
     values, _ = summary_values({'object_id': 'target', 'host_redshift': .087727,
                                'narrow_line_redshift': .09, 'narrow_line_redshift_source': 'reviewer'}, runs)
-    assert values[2] == '0.090 (host 0.087727)'
+    assert values[2] == '0.09 (narrow lines)'
 
 
 def test_embedded_master_grid_keeps_folder_title(source_factory, manifest_factory, config_factory, fake_engine, tmp_path, monkeypatch):

@@ -34,19 +34,28 @@ def typing_metadata(manifest: Path, expected_hash: str) -> dict:
         if item.get('host_status') == 'accepted':
             if not item.get('host_name') or not item.get('host_source'):
                 raise ValueError('Accepted host needs a name and sourced cross-match')
-            fields.update({k: item[k] for k in ('host_name', 'host_redshift', 'host_source') if k in item})
+            fields.update({k: item[k] for k in ('host_name', 'host_redshift', 'host_source', 'host_status',
+                          'host_redshift_kind', 'host_redshift_uncertainty', 'host_redshift_method',
+                          'host_reference_frame') if k in item})
         adopted = number(item.get('adopted_redshift'))
-        if item.get('adopted_redshift') not in (None, '') and (adopted is None or adopted < 0):
+        if isinstance(item.get('adopted_redshift'), bool) or (item.get('adopted_redshift') not in (None, '') and (adopted is None or adopted < 0)):
             raise ValueError('Adopted redshift must be finite and nonnegative')
         if adopted is not None:
             kind = item.get('adopted_redshift_kind')
-            if (kind not in {'host_catalogue', 'narrow_lines', 'transient_spectral'}
+            if (kind not in {'host_catalogue', 'host_lines', 'narrow_lines', 'transient_spectral'}
                     or item.get('redshift_status') != 'accepted' or not item.get('adopted_redshift_source')):
                 raise ValueError('Adopted redshift needs accepted status, kind and provenance')
-            if kind == 'host_catalogue' and (item.get('host_status') != 'accepted' or
+            if kind in {'host_catalogue', 'host_lines'} and (item.get('host_status') != 'accepted' or
                                            number(item.get('host_redshift')) != adopted):
                 raise ValueError('Adopted host redshift disagrees with accepted host cross-match')
             fields.update(redshift=adopted, redshift_source=item['adopted_redshift_source'], redshift_kind=kind)
+            fields.update({k: v for k, v in item.items() if k.startswith('adopted_redshift') or k == 'redshift_status'})
+            for suffix in ('uncertainty', 'reference_frame', 'method'):
+                value = item.get('adopted_redshift_' + suffix)
+                if suffix == 'uncertainty' and value is not None and (isinstance(value, bool) or number(value) is None or number(value) < 0):
+                    raise ValueError('Adopted redshift uncertainty must be finite and nonnegative')
+                if value is not None:
+                    fields['redshift_' + suffix] = value
             if kind == 'narrow_lines':
                 fields.update(narrow_line_redshift=adopted, narrow_line_redshift_source=item['adopted_redshift_source'])
         fields['efosc_typing_metadata'] = {'path': str(path), 'sha256': file_hash(path), 'record': item}

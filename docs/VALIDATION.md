@@ -70,3 +70,20 @@ focused report/atlas/browser tests passed in the spectypus environment. Node
 syntax and interaction checks verified that opening successive figures updates
 the save URL and filename for embedded and local JPGs. Native browser download
 UI was not exercised; no historical figures or reports were regenerated.
+
+## Sourced log redshifts and EFOSpec handoff (2026-12-07)
+
+Final-log z choices retain source, exact value, uncertainty, frame and native fit
+identity while preserving free-text Type/Phase/z edits and older reviewer logs.
+Fixed-z matches never become independent spectral measurements. Reviewed host-line
+metadata requires an accepted host with the same z; unresolved line systems retain
+the narrow-line label. Withdrawn metadata no longer leaves stale display values,
+and completed fitting inputs remain unchanged.
+
+Validation: the staged publication tree passed 337 tests with 10 optional skips
+in the spectypus environment. Shipped JavaScript checks cover evidence selection,
+manual overrides, save/load, old logs and rejection of changed evidence. Synthetic
+planning checks cover fixed/free-z routing and metadata withdrawal. EFOSpec's
+metadata/editor/report checks passed 38 tests, including Qt interactions. Direct
+producer-to-consumer checks passed for host_catalogue, host_lines and narrow_lines.
+No real classifiers, catalogue queries or historical-report regeneration ran.

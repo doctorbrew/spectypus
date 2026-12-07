@@ -7,6 +7,7 @@ from urllib.parse import urlparse
 from .html import h
 from spectypus.io import read_json, write_csv
 from spectypus.phases import number
+from .redshifts import evidence, match_redshift, supplied_redshift, redshift_choices
 
 SUMMARY_HEADERS = ['Name', 'Type', 'z', 'Phase', 'Survey']
 AUTO_POLICY = 'qualified-native-first/ngsf-free-snid-free-ngsf-fixed-snid-fixed/1'
@@ -61,29 +62,24 @@ def summary_values(source, runs, review=None):
         if candidate is None:
             raise ValueError('Reviewed candidate rank is absent')
     kind = review.get('type') or candidate.get('native_subtype') or candidate.get('native_class') or '—'
-    if kind.startswith(('Ia', 'Ib', 'Ic', 'II')):
+    if not review.get('type') and kind.startswith(('Ia', 'Ib', 'Ic', 'II')):
         kind = 'SN' + kind
     phase = review.get('phase')
     if not phase and number(candidate.get('phase_days')) is not None:
         phase = f'{number(candidate["phase_days"]):+g} d'
     z, method = number(review.get('redshift')), review.get('redshift_method')
-    if z is not None and method not in ('spectral_match', 'narrow_lines'):
-        raise ValueError('Summary redshift requires spectral_match or narrow_lines provenance')
-    if z is None and source.get('narrow_line_redshift_source'):
-        z = number(source.get('narrow_line_redshift'))
-        if z is not None:
-            method = 'narrow_lines'
-    if z is None and selected.get('mode') == 'free':
-        z, method = number(candidate.get('redshift')), 'spectral_match'
-    host = review.get('host_redshift', source.get('host_redshift'))
-    host = host if number(host) is not None else None
-    text = f'{z:.3f}' if z is not None else '—'
-    if host is not None:
-        text += f' (host {host})'
+    if z is not None and method not in ('spectral_match', 'narrow_lines', 'host_catalogue', 'host_lines'):
+        raise ValueError('Summary redshift requires sourced spectral_match, narrow_lines or host provenance')
+    redshift = (evidence(review['redshift'], method, review.get('reference'),
+                         label=review.get('redshift_label')) if z is not None else
+                supplied_redshift(source) or match_redshift(selected, candidate))
+    text = redshift['display'] if redshift else '—'
     survey = review.get('survey') or source.get('discovery_survey') or source.get('survey') or '—'
     values = [source['object_id'], kind, text, phase or '—', survey]
     title = review.get('reference') or (f'Automatic: {AUTO_POLICY}; {selected.get("engine")} {selected.get("mode")}; rank {candidate.get("rank")}' if candidate else 'No qualified match')
-    return values, {'type': title, 'redshift': f'{method or "unresolved"}; full z: {z}; host: {host}',
+    redshift_tip = {**(redshift or {'kind': 'unresolved'}),
+                    'host_redshift': review.get('host_redshift', source.get('host_redshift'))}
+    return values, {'type': title, 'redshift': json.dumps(redshift_tip, ensure_ascii=False),
                     'phase': title + ('; native template phase' if not review.get('phase') and candidate else '')}
 
 
@@ -162,13 +158,26 @@ def editable_log(records, identity):
     """A separate reviewer layer: no edits to the automatic inventory or fits."""
     from .html import table
     rows = []
+    choices_by_key = {}
     for record in records:
         source, runs = record['source'], record['runs']
         values, _ = summary_values(source, runs)
         ident = f"c{record['campaign']}:{source['spectrum_id']}"
+        choices = redshift_choices(source, runs)
+        choices_by_key[ident] = choices
         row = [f'<input type="checkbox" data-include="{h(ident)}" aria-label="Include {h(values[0])} in final log" checked>']
         for field, value in zip(SUMMARY_HEADERS, values):
-            row.append(f'<input aria-label="{h(values[0])} {field}" data-key="{h(ident)}" data-field="{field}" value="{h(value)}">')
+            cell = f'<input aria-label="{h(values[0])} {field}" data-key="{h(ident)}" data-field="{field}" value="{h(value)}">'
+            if field == 'z':
+                options = ['<option value="">Custom text</option>']
+                default = next((choice['id'] for choice in choices if choice['display'] == value), None)
+                for choice in choices:
+                    suffix = f' · rank {choice["rank"]}' if choice.get('rank') is not None else ''
+                    chosen = ' selected' if choice['id'] == default else ''
+                    options.append(f'<option value="{h(choice["id"])}"{chosen} title="{h(json.dumps(choice))}">{h(choice["display"] + suffix)}</option>')
+                cell += (f'<select data-redshift="{h(ident)}" aria-label="{h(values[0])} z evidence" '
+                         'title="Choose evidence for the log; fitting inputs stay unchanged">' + ''.join(options) + '</select>')
+            row.append(cell)
         from .rank_table import compact_identity
         for engine, label in [('snid_sage', 'SNID-SAGE'), ('ngsf', 'NGSF')]:
             options = ['<option value="">None</option>']
@@ -189,7 +198,8 @@ def editable_log(records, identity):
                        f'data-engine="{engine}"' + (' disabled' if len(options) == 1 else '') + '>' + ''.join(options) + '</select>')
         rows.append(row)
     from .selected import export_names
-    payload = json.dumps({'identity': identity, 'records': records, 'plot_names': export_names(records)}, ensure_ascii=True).replace('<', chr(92) + 'u003c')
+    payload = json.dumps({'identity': identity, 'records': records, 'plot_names': export_names(records),
+                          'redshift_choices': choices_by_key}, ensure_ascii=True).replace('<', chr(92) + 'u003c')
     return ('<section id="night-log"><h2>Final night log</h2>' + '<p>Choose sources to include in copied text, CSV and selected plots. Save log keeps all edits and choices.</p>'
             + '<div class="log-actions"><button type="button" id="select-all-night-log">Select all</button>'
             + '<button type="button" id="clear-night-log">Clear selection</button>'

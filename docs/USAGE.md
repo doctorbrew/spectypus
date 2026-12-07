@@ -159,6 +159,23 @@ Browser drafts are keyed to the exact spectra/fit records; files from a differen
 selection are rejected. Reviewer files remain separate from native evidence and
 automatic summaries. Downloaded files go to the browser's selected destination.
 
+All five log columns accept free text, including `SN (II?)`, `Unclear`, `Pre-peak`,
+`Post-peak?`, `Rising` and `-`. The z evidence selector copies a sourced value into
+the log: for example `0.041 (SNID-SAGE)`, `0.02756 (host)` or
+`0.02756 (narrow lines)`. Host/narrow-line measurements keep supplied precision;
+native free-z matches display three decimals and retain exact values in JSON.
+Only qualified free-z matches appear as spectral redshift choices. Fixed-z
+results retain the supplied measurement's attribution; they do not measure z.
+Accepted external measurements and alternative qualified matches remain separate.
+
+Save log retains the selected z evidence, uncertainty, frame, reference and native
+fit identity where available. Editing z directly switches to Custom text and
+clears that evidence selection; manually typing `(host)` does not accept a host
+or change any fitting input. Older JSON logs still load as custom text. CSV and
+Copy text retain the same five columns. Type/Phase edits are never replaced when
+choosing z. A phase such as `Rising` is reviewer text, not an inferred template age
+or days since discovery.
+
 To refresh an existing report without fitting, source inputs or engine installs:
 
 ```bash
@@ -281,11 +298,22 @@ fields are `tns_name`, `discovery_mjd`, `discovery_source`, `discovery_survey`,
 filename links to the original local file. Keep catalogue candidates, separation,
 method, uncertainty, reference frame and review identity/time in the same record;
 the full record is retained in report provenance. Supported adopted-redshift kinds
-are `host_catalogue`, `narrow_lines` and `transient_spectral`. Host adoption needs
+are `host_catalogue`, `host_lines`, `narrow_lines` and `transient_spectral`. Host adoption needs
 an accepted host and identical host/adopted z; a nearest candidate alone is not
 accepted. New typing runs use the accepted z for fixed/free fits. Report-only
 refresh can show revised host metadata but never changes the z supplied to an
-already completed fit. EFOSpec producer/editor implementation is still separate.
+already completed fit. Both host kinds require an accepted association and
+identical host/adopted z. Use `narrow_lines` when the emitting system's host
+association is unresolved; `host_lines` explicitly asserts the reviewed association.
+Optional adopted uncertainty, method and reference frame are retained with the
+fit inputs. No frame conversion or uncertainty-constrained search is inferred.
+
+EFOSpec's native **Host & redshift** editor produces this export. Its evidence
+selector copies a measurement into draft adoption fields; the reviewer must
+explicitly accept and save it. Metadata saving and report refresh never start
+classification. Run `spectypus night` explicitly afterward to obtain fixed/free-z
+comparisons (the nightly default). Updated or withdrawn display metadata never
+rewrites a completed attempt's redshift, uncertainty, method or frame.
 
 ## Inputs and a first batch
 

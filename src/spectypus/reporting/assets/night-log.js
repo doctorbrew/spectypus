@@ -5,6 +5,7 @@
   const inputs = [...document.querySelectorAll('#night-log input[data-key]')];
   const inclusions = [...document.querySelectorAll('#night-log input[data-include]')];
   const selections = [...document.querySelectorAll('#night-log select[data-engine]')];
+  const redshifts = [...document.querySelectorAll('#night-log select[data-redshift]')];
   const status = document.querySelector('#night-log-status');
   const storageKey = 'spectypus-night-log:' + baseline.identity;
   const original = inputs.map(input => input.value);
@@ -14,6 +15,8 @@
       const record = baseline.records.find(r => `c${r.campaign}:${r.source.spectrum_id}` === key);
       const row = {key, Name: record.source.object_id, included: inclusions.find(i => i.dataset.include === key)?.checked ?? true};
       inputs.filter(i => i.dataset.key === key).forEach(i => row[i.dataset.field] = i.value);
+      const selectedZ = redshifts.find(s => s.dataset.redshift === key)?.value;
+      row.redshift_evidence = (baseline.redshift_choices?.[key] || []).find(c => c.id === selectedZ && c.display === row.z) || null;
       row.plot_selections = {};
       selections.filter(s => s.dataset.key === key).forEach(s => {
         if (!s.value) return;
@@ -47,9 +50,19 @@
       if (value !== undefined && typeof value !== 'boolean') throw Error('Invalid inclusion choice');
       return value !== false;
     });
+    const chosenZ = redshifts.map(select => {
+      const row = log.rows.find(r => r.key === select.dataset.redshift);
+      if (!row.redshift_evidence) return '';
+      const choice = (baseline.redshift_choices?.[row.key] || []).find(c => c.id === row.redshift_evidence.id);
+      if (!choice || choice.display !== row.z ||
+          Object.keys(choice).length !== Object.keys(row.redshift_evidence).length ||
+          !Object.keys(choice).every(k => choice[k] === row.redshift_evidence[k])) throw Error('Redshift evidence changed or is unavailable; load the original report');
+      return choice.id;
+    });
     inclusions.forEach((input, index) => input.checked = included[index]);
     inputs.forEach((input, index) => input.value = values[index]);
     selections.forEach((select, index) => select.value = chosen[index]);
+    redshifts.forEach((select, index) => select.value = chosenZ[index]);
     updateCount();
   }
   function updateCount() {
@@ -77,7 +90,16 @@
     });
   }
   [...inputs, ...selections].forEach(input => input.addEventListener('input', () => {
+    if (input.dataset.field === 'z') {
+      const select = redshifts.find(s => s.dataset.redshift === input.dataset.key);
+      if (select) select.value = '';
+    }
     status.textContent = cache() ? 'Draft saved in browser · Save log to keep a file' : 'Unsaved changes · Save log to keep a file';
+  }));
+  redshifts.forEach(select => select.addEventListener('change', () => {
+    const choice = (baseline.redshift_choices?.[select.dataset.redshift] || []).find(c => c.id === select.value);
+    if (choice) inputs.find(i => i.dataset.key === select.dataset.redshift && i.dataset.field === 'z').value = choice.display;
+    status.textContent = cache() ? 'Log redshift saved in browser · fitting inputs unchanged' : 'Unsaved changes · Save log to keep a file';
   }));
   function download(text, name, type) {
     const url = URL.createObjectURL(new Blob([text], {type}));

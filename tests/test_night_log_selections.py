@@ -41,7 +41,7 @@ const context = {console, setTimeout, localStorage:{getItem:()=>null,setItem(key
         {filename:'PLOT_Classification_NGSF_SN-A.jpg',url:'blob:ngsf'}]};
     }}},
   document:{querySelector:element,
-    querySelectorAll:selector=>selector.includes('[data-include]')?inclusions:selector.includes('select[')?selects:inputs,
+    querySelectorAll:selector=>selector.includes('[data-redshift]')?[]:selector.includes('[data-include]')?inclusions:selector.includes('select[')?selects:inputs,
     createElement:()=>({})},
   fetch:()=>{throw Error('No server or network requests allowed');}};
 vm.runInNewContext(fs.readFileSync(process.argv[2],'utf8'),context);

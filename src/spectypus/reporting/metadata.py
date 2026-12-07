@@ -129,9 +129,15 @@ def display_sources(output, sources):
             fields = reductions[key].get(source['path'], {})
             if fields and fields['object_id'] != source['object_id']:
                 raise ValueError('EFOSpec typing metadata object identity mismatch')
+            # Withdrawn/replaced annotations must not survive from an old plan.
+            for field in list(row):
+                if field.startswith(('adopted_redshift', 'narrow_line_redshift', 'host_')) or field == 'redshift_status':
+                    row.pop(field)
             # Updated display metadata may describe the host, but the redshift
             # supplied to a completed fit must retain its original value.
-            row.update({k: v for k, v in fields.items() if k not in {'redshift', 'redshift_source', 'redshift_kind'}})
+            frozen = {'redshift', 'redshift_source', 'redshift_kind', 'redshift_uncertainty',
+                      'redshift_reference_frame', 'redshift_method'}
+            row.update({k: v for k, v in fields.items() if k not in frozen})
         for field in ('discovery_mjd', 'discovery_date_ut', 'discovery_source', 'discovery_survey'):
             if extra.get(field) is not None:
                 row[field] = extra[field]

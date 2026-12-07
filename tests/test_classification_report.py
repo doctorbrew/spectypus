@@ -200,7 +200,7 @@ def test_reviewed_summary_preserves_native_results_and_host_precision(saved_brow
     output = tmp_path / 'reviewed.html'
     build_report(saved_browser, output, summary_path=summary)
     html = output.read_text()
-    assert '0.089 (host 0.087727)' in html and 'narrow_lines' in html
+    assert '0.089123 (narrow lines)' in html and 'narrow_lines' in html and '0.087727' in html
     assert 'SNIa-03fg or SNIa' in html and 'around peak' in html and 'ATLAS' in html
     assert 'title="0.123456">0.123</span>' in html  # native candidate untouched
     payload = read_json(summary); payload['records'][0]['record_sha256'] = 'stale'
@@ -225,9 +225,9 @@ def test_compact_fields_do_not_invent_host_survey_instrument_or_spectral_z():
     values, _ = summary_values(source, [run], review)
     assert values[1:4] == ['SNIa', '—', '+0 d']  # fixed z is not a spectral measurement
     run['mode'] = 'free'
-    assert summary_values(source, [run], review)[0][2] == '0.132'
+    assert summary_values(source, [run], review)[0][2] == '0.132 (spectral match)'
     source.update(narrow_line_redshift=.088877, narrow_line_redshift_source='saved line measurement', host_redshift=.087727)
-    assert summary_values(source, [run], review)[0][2] == '0.089 (host 0.087727)'
+    assert summary_values(source, [run], review)[0][2] == '0.088877 (narrow lines)'
 
 
 def test_automatic_summary_uses_documented_priority_not_cross_engine_scores(saved_browser):

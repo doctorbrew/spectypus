@@ -29,3 +29,4 @@
 }
 
 #night-log input[data-include] { width: 18px; height: 18px; cursor: pointer; }
+#night-log select[data-redshift] { display: block; width: 100%; max-width: 280px; margin-top: 5px; padding: 5px; border: 1px solid var(--border); border-radius: 4px; background: var(--panel); }
