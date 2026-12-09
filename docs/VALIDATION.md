@@ -132,3 +132,49 @@ not exercised. The 2026-12-08 report was regenerated from saved data; 207 protec
 spectra/manifests remain hash-identical. No choices were saved for that real night,
 and no real reductions, classifier searches or catalogue queries ran. Evidence:
 EFOSpec `runs/development/spectypus-selection-20261209/`.
+
+## Confirmed redshifts in nightly HTML (2026-12-09)
+
+Core suite: 369 passed, 10 optional skips. Added checks cover all supported
+source kinds, z=0, exact precision and measurement details, fixed-only routing
+with `auto`, stale spectrum/manifest rejection, conflicting targets, malformed
+or unconfirmed reviews, and unchanged-fit identities after unrelated choices.
+
+EFOSpec's 106 focused tests include confirmation reset on edits, host-association
+requirements, old-file loading, blank-z removal, changed-spectrum drafts, real
+offline JSON downloads, and simulated folder hash verification before writes.
+Browser-generated schema-2 JSON passed both project readers and produced two
+unblocked fixed-z plans at the entered value; fingerprints were mocked and no
+real classifiers ran. Native OS folder permissions remain outside these tests.
+
+The 2026-12-08 HTML now contains nine redshift controls with zero confirmations.
+The actual control excerpt passed 1440/390-px checks with no console errors or
+page overflow; full interactions used synthetic reports. All 324 protected
+spectra/manifests and the revision pointer remained unchanged. No real choice
+file, redshift adoption, reduction or catalogue query was created. Evidence:
+EFOSpec `runs/development/spectypus-redshift-20261209/`.
+
+## 2026-12-09 — allow z-only nightly fit inputs
+
+Removed the mandatory source/reference/reviewer/confirmation gate after user feedback.
+Entering a finite nonnegative z is sufficient. Source and measurement notes remain
+optional, with `kind: user_input` distinguishing a chosen parameter from confirmed
+measurement evidence. Choices override other supplied redshifts, recording prior
+values in the plan, and survive new reductions of the same object/night. Existing
+reviewed measurement records remain readable with their original checks; resaving
+through the updated HTML converts them to chosen inputs and retains prior evidence.
+The desktop acceptance contract and immutable completed attempts are unchanged.
+
+Reproduced z-only rejection in both browser and receiver before fixing it. The
+complete Spectypus suite passed: 370 tests, 10 optional skips. EFOSpec's 12 fitting
+control tests passed, including actual offline JSON downloads with no provenance,
+optional details, clearing z, and folder saves after spectrum changes. Native OS
+folder-picker permissions and real classifier searches were not exercised.
+
+The requested 2026-12-08 report was rebuilt with nine z inputs and no confirmation
+controls. All 333 protected science/manifests, the current reduction pointer and
+any selection file remained unchanged. The open browser panel was updated while
+preserving its inputs. EFOSpec fitting-control and epoch-report checks: 48 passed.
+The additional Spectypus persistence/override regression passed after changing
+both the synthetic spectrum and reduction manifest. Evidence: EFOSpec
+`runs/development/spectypus-manual-z-20261209/real-2026-12-08/receipt.json`.

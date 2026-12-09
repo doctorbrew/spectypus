@@ -21,8 +21,8 @@ SCHEMA = "spectypus-plan/1"
 
 def make_plan(manifest: Path, config: Path | dict, targets: Path | None = None) -> dict:
     config = load_config(config)
-    from .fit_selection import apply_selections
-    selected, fit_selection = apply_selections(read_manifest(Path(manifest), targets))
+    fit_selection = {}
+    selected = read_manifest(Path(manifest), targets, selection_audit=fit_selection)
     spectra = prepare_spectra(selected)
     provenance = {}
     for name, cfg in (config["engines"].items() if spectra else []):

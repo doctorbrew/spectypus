@@ -418,3 +418,118 @@ def test_invalid_fit_selection_fails_before_any_plan_or_attempt(nightly, bad):
     assert main(['night', str(nightly)]) == 2
     assert not (nightly/'spectypus/plan.json').exists()
     assert not (nightly/'spectypus/attempts').exists()
+
+
+def confirmed_redshift(root, reduction, *, value=.02345, kind='narrow_lines'):
+    spectrum = reduction/'products/tSN2026test_001_f.asci'
+    review = dict(value=value, kind=kind, source='Reviewed measurement record', confirmed=True,
+                  reviewer='Test observer', reviewed_at='2026-12-09T12:00:00Z',
+                  spectra=[dict(path=spectrum.relative_to(root).as_posix(), source_sha256=file_hash(spectrum),
+                                manifest=(reduction/'run.json').relative_to(root).as_posix(),
+                                manifest_sha256=file_hash(reduction/'run.json'))])
+    if kind in {'host_catalogue', 'host_lines'}:
+        review.update(host_name='Test host', host_confirmed=True)
+    return review
+
+
+def save_redshift_selection(root, review, *, fit=True):
+    data = save_fit_selection(root, [dict(object_id='SN2026test', fit=fit, fixed_redshift=review)])
+    data['schema'] = 'efospec-spectypus-selection/2'
+    write_json(root/'spectypus-selection.json', data)
+    return data
+
+
+@pytest.mark.parametrize('kind,value', [('narrow_lines', 0), ('host_lines', .023456789),
+                                      ('host_catalogue', .023456789), ('transient_spectral', .2)])
+def test_html_confirmed_redshift_supplies_fixed_only_fits_and_sourced_report(nightly, kind, value):
+    from spectypus.reporting.metadata import display_sources
+    from spectypus.reporting.redshifts import supplied_redshift
+    reduction = make_efosc_output(nightly)
+    review = confirmed_redshift(nightly, reduction, value=value, kind=kind)
+    review.update(uncertainty=.0001, reference_frame='heliocentric', method='Recorded method')
+    save_redshift_selection(nightly, review)
+    assert main(['night', str(nightly), '--mode', 'auto', '--plan-only']) == 0
+    output = nightly/'spectypus'
+    plan = read_json(output/'plan.json')
+    assert len(plan['runs']) == 2 and {r['mode'] for r in plan['runs']} == {'fixed'}
+    source = plan['spectra'][0]
+    assert source['redshift'] == value and source['reviewed_redshift'] == review
+    assert source['redshift_kind'] == kind and source['redshift_uncertainty'] == .0001
+    displayed = display_sources(output, [source])[0]
+    evidence = supplied_redshift(displayed)
+    assert evidence['value'] == value and evidence['source'] == review['source']
+    if kind.startswith('host_'):
+        assert displayed['host_name'] == 'Test host' and displayed['host_redshift'] == value
+    else:
+        assert not displayed.get('host_redshift')
+    # Choices elsewhere in the saved document do not invalidate this fit input.
+    before = [r['execution_id'] for r in plan['runs']]
+    data = read_json(nightly/'spectypus-selection.json')
+    data['revision'] = 'next-review'
+    data['objects'].append(dict(object_id='Other', fit=False, reason='private'))
+    write_json(nightly/'spectypus-selection.json', data)
+    assert main(['night', str(nightly), '--mode', 'auto', '--plan-only']) == 0
+    assert before == [r['execution_id'] for r in read_json(output/'plan.json')['runs']]
+
+
+@pytest.mark.parametrize('change', [dict(value=True), dict(value=-.01), dict(value='0.03'),
+    dict(confirmed=False), dict(source=''), dict(reviewer=''), dict(reviewed_at='2026-12-09'),
+    dict(kind='host_catalogue'), dict(kind=[]), dict(spectra=[]), dict(uncertainty=-1)])
+def test_invalid_or_unconfirmed_html_redshift_never_runs(nightly, change):
+    reduction = make_efosc_output(nightly)
+    review = confirmed_redshift(nightly, reduction)
+    review.update(change)
+    save_redshift_selection(nightly, review)
+    assert main(['night', str(nightly)]) == 2
+    assert not (nightly/'spectypus/attempts').exists()
+
+
+@pytest.mark.parametrize('changed_file', ['spectrum', 'manifest'])
+def test_changed_reduction_requires_redshift_reconfirmation_but_keeps_skips(nightly, changed_file):
+    reduction = make_efosc_output(nightly)
+    review = confirmed_redshift(nightly, reduction)
+    save_redshift_selection(nightly, review)
+    path = reduction/('products/tSN2026test_001_f.asci' if changed_file == 'spectrum' else 'run.json')
+    path.write_text(path.read_text()+'\n')
+    assert main(['night', str(nightly), '--mode', 'auto']) == 2
+    assert not (nightly/'spectypus/attempts').exists()
+    # A skipped object has no redshift input to validate against changed science.
+    save_redshift_selection(nightly, review, fit=False)
+    assert main(['night', str(nightly), '--mode', 'auto']) == 0
+    assert not read_json(nightly/'spectypus/plan.json')['runs']
+
+
+def test_confirmed_html_redshift_conflict_with_targets_requires_reconciliation(nightly):
+    reduction = make_efosc_output(nightly)
+    save_redshift_selection(nightly, confirmed_redshift(nightly, reduction))
+    targets = nightly/'targets.csv'
+    write_csv(targets, [dict(object_id='SN2026test', redshift=.1, redshift_source='Other reference')],
+              ['object_id', 'redshift', 'redshift_source'])
+    assert main(['night', str(nightly), '--targets', str(targets)]) == 2
+    assert not (nightly/'spectypus/attempts').exists()
+
+
+def test_user_chosen_z_needs_no_measurement_review_and_overrides_targets(nightly):
+    reduction = make_efosc_output(nightly)
+    save_redshift_selection(nightly, dict(value=.035, kind='user_input'))
+    targets = nightly/'targets.csv'
+    write_csv(targets, [dict(object_id='SN2026test', redshift=.1, redshift_source='Other reference')],
+              ['object_id', 'redshift', 'redshift_source'])
+    assert main(['night', str(nightly), '--targets', str(targets), '--mode', 'auto', '--plan-only']) == 0
+    plan = read_json(nightly/'spectypus/plan.json')
+    assert {r['mode'] for r in plan['runs']} == {'fixed'}
+    assert all(r['redshift'] == .035 for r in plan['runs'])
+    assert plan['spectra'][0]['overridden_redshifts'][-1]['value'] == .1
+    from spectypus.reporting.redshifts import supplied_redshift
+    evidence = supplied_redshift(plan['spectra'][0])
+    assert evidence['kind'] == 'user_input' and 'chosen input' in evidence['display']
+    assert not plan['spectra'][0].get('host_redshift')
+    # The chosen parameter survives updated science without becoming a measurement.
+    source = reduction/'products/tSN2026test_001_f.asci'
+    source.write_text(source.read_text()+'\n')
+    manifest = reduction/'run.json'
+    manifest.write_text(manifest.read_text()+'\n')
+    assert main(['night', str(nightly), '--targets', str(targets), '--mode', 'auto', '--plan-only']) == 0
+    refreshed = read_json(nightly/'spectypus/plan.json')
+    assert {r['mode'] for r in refreshed['runs']} == {'fixed'}
+    assert all(r['redshift'] == .035 for r in refreshed['runs'])

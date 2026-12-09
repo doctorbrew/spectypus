@@ -4,7 +4,7 @@ from ..phases import number
 
 ENGINES = {'snid_sage': 'SNID-SAGE', 'ngsf': 'NGSF'}
 KINDS = {'host_catalogue': 'host', 'host_lines': 'host',
-         'narrow_lines': 'narrow lines', 'transient_spectral': 'spectral estimate'}
+         'narrow_lines': 'narrow lines', 'transient_spectral': 'spectral estimate', 'user_input': 'chosen input'}
 
 
 def evidence(value, kind, reference, *, label=None, **details):
@@ -22,6 +22,11 @@ def evidence(value, kind, reference, *, label=None, **details):
 
 def supplied_redshift(source):
     """Use current reviewed metadata, never infer host z from an object z."""
+    review = source.get('reviewed_redshift')
+    if review:
+        return evidence(review['value'], review['kind'], review.get('source') or 'User-specified fit input',
+                        uncertainty=review.get('uncertainty'), reference_frame=review.get('reference_frame'),
+                        method=review.get('method'), reviewer=review.get('reviewer'), reviewed_at=review.get('reviewed_at'))
     kind = source.get('adopted_redshift_kind')
     if source.get('redshift_status') == 'accepted' and kind in KINDS:
         result = evidence(source.get('adopted_redshift'), kind, source.get('adopted_redshift_source'),

@@ -138,6 +138,11 @@ def display_sources(output, sources):
             frozen = {'redshift', 'redshift_source', 'redshift_kind', 'redshift_uncertainty',
                       'redshift_reference_frame', 'redshift_method'}
             row.update({k: v for k, v in fields.items() if k not in frozen})
+        if source.get('reviewed_redshift'):
+            # Keep the reviewed input used by these attempts, including its
+            # explicitly confirmed host association. New choices require a run.
+            from ..fit_redshift import reviewed_fields
+            row.update(reviewed_fields(source['reviewed_redshift']))
         for field in ('discovery_mjd', 'discovery_date_ut', 'discovery_source', 'discovery_survey'):
             if extra.get(field) is not None:
                 row[field] = extra[field]

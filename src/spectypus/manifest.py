@@ -24,7 +24,7 @@ def redshift(value: object, context: str) -> float | None:
     return z
 
 
-def read_manifest(path: Path, targets: Path | None = None) -> list[dict]:
+def read_manifest(path: Path, targets: Path | None = None, *, selection_audit: dict | None = None) -> list[dict]:
     path = Path(path).expanduser().resolve()
     rows = read_csv(path)
     if not rows:
@@ -32,6 +32,13 @@ def read_manifest(path: Path, targets: Path | None = None) -> list[dict]:
     required = set(FIELDS[:5])
     if not required.issubset(rows[0]):
         raise ValueError(f"manifest requires columns {sorted(required)}")
+    if selection_audit is not None:
+        from .fit_selection import apply_selections
+        for row in rows:
+            source = Path(row['path']).expanduser()
+            row['path'] = str((path.parent / source).resolve() if not source.is_absolute() else source.resolve())
+        rows, audit = apply_selections(rows)
+        selection_audit.update(audit)
     target_map = {}
     if targets is not None:
         for target in read_csv(Path(targets).expanduser().resolve()):
@@ -54,9 +61,12 @@ def read_manifest(path: Path, targets: Path | None = None) -> list[dict]:
         z = redshift(row.get("redshift"), sid)
         source = row.get("redshift_source") or ("manifest" if z is not None else "")
         target_z, target_source = target_map.get(oid, (None, ""))
-        if z is not None and target_z is not None and not math.isclose(z, target_z, rel_tol=0, abs_tol=1e-10):
+        manual = row.get('reviewed_redshift', {}).get('kind') == 'user_input'
+        if manual and target_z is not None:
+            row.setdefault('overridden_redshifts', []).append({'value': target_z, 'source': target_source})
+        if not manual and z is not None and target_z is not None and not math.isclose(z, target_z, rel_tol=0, abs_tol=1e-10):
             raise ValueError(f"conflicting manifest/target redshift for {oid}: {z} vs {target_z}")
-        if target_z is not None:
+        if target_z is not None and not manual:
             z, source = target_z, target_source
         row["redshift"], row["redshift_source"] = z, source
         if z is not None:

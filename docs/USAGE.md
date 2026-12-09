@@ -285,7 +285,26 @@ such as `private`, and click **Save fitting choices**. Choose that night's
 before running Spectypus. A browser edit or download alone is not an applied choice.
 **Load saved choices** reads the latest file when using an older HTML snapshot.
 
-The saved selection applies to every spectrum with the exact object name in
+**Redshift z** is a separate numerical column; **Skip reason** is never parsed
+as a redshift. Enter a finite, nonnegative z and **Save fitting choices**. Source,
+reference, host name, reviewer and measurement details are optional; no confirmation
+checkbox is required. The value is recorded as a user-chosen fit input, without
+asserting a confirmed measurement or host association. With `--mode auto`, a
+supplied z produces fixed-z fits only; unknown z produces free-z fits. The nightly
+default `both` continues to add diagnostic free-z fits for known z.
+
+User-chosen HTML redshifts use selection schema `efospec-spectypus-selection/2`
+with `kind: user_input`. They override other supplied redshifts (retained in the
+plan's `overridden_redshifts`) and persist across new reductions of the same named
+object in this night. Blank z removes the HTML override and retains existing
+metadata/target z, or remains unknown when none exists. Optional uncertainty,
+frame and method are retained; no conversion or uncertainty-constrained search
+is inferred. Completed attempts keep their original inputs. Earlier fit/skip-only
+schema 1 and explicitly reviewed measurement records remain readable; historical
+measurement records retain their original binding/confirmation checks until
+resaved through these controls as chosen fit inputs.
+
+The saved fit/skip selection applies to every spectrum with the exact object name in
 that nightly root, including later reduction revisions and retained spectra.
 After the first save, unlisted/new names are skipped until selected explicitly.
 Without a saved selection, the existing fit-all default remains. Choices are
