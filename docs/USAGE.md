@@ -275,6 +275,37 @@ remains the native spectral-match phase; these have different reference epochs.
 TNS object redshift is never implicitly used as host redshift or fit input.
 API contract: [TNS Getting started](https://www.wis-tns.org/node/20752).
 
+### EFOSpec nightly fitting choices
+
+In a newly generated EFOSpec nightly HTML, expand **Spectypus fitting choices**
+under the observing log. Uncheck objects to skip, optionally record a reason
+such as `private`, and click **Save fitting choices**. Choose that night's
+`efospec` folder. Browsers without folder saving download
+`spectypus-selection.json`; replace the file of that name in the nightly folder
+before running Spectypus. A browser edit or download alone is not an applied choice.
+**Load saved choices** reads the latest file when using an older HTML snapshot.
+
+The saved selection applies to every spectrum with the exact object name in
+that nightly root, including later reduction revisions and retained spectra.
+After the first save, unlisted/new names are skipped until selected explicitly.
+Without a saved selection, the existing fit-all default remains. Choices are
+bound to the nightly folder and observing date, not transferable to another
+night or relocated folder by copying the file.
+
+`spectypus night /path/to/runs/YYYY-MM-DD/efospec --mode auto` reads the selection
+automatically. Direct reduction-folder inputs and explicit manifests retaining
+`efosc_manifest` provenance also honor it. Flat-folder inputs without that
+provenance cannot discover EFOSpec's choices. Selection happens before numerical
+staging, TNS lookups and fitting. All objects may be skipped; this succeeds with
+zero attempts. `--plan-only` checks the resulting selection without fitting.
+
+The plan and summary retain the exact selection document/hash and skipped-spectrum
+reasons; the HTML shows the skipped count. Unchanged selected fits remain reusable,
+and previous attempts remain intact. These controls do not remove sources from
+EFOSpec's reduction HTML, govern its other catalogue workflows, or change sharing
+permissions. Final-log **Include** checkboxes still control exports only.
+Report-only `summarize` displays the saved plan; use `night`/`run` to apply new choices.
+
 ### EFOSpec typing metadata
 
 Spectypus accepts an optional `typing-metadata.json` beside the selected

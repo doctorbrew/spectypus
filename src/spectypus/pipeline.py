@@ -21,9 +21,11 @@ SCHEMA = "spectypus-plan/1"
 
 def make_plan(manifest: Path, config: Path | dict, targets: Path | None = None) -> dict:
     config = load_config(config)
-    spectra = prepare_spectra(read_manifest(Path(manifest), targets))
+    from .fit_selection import apply_selections
+    selected, fit_selection = apply_selections(read_manifest(Path(manifest), targets))
+    spectra = prepare_spectra(selected)
     provenance = {}
-    for name, cfg in config["engines"].items():
+    for name, cfg in (config["engines"].items() if spectra else []):
         try:
             provenance[name] = engines.fingerprint(name, cfg)
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
@@ -73,6 +75,8 @@ def make_plan(manifest: Path, config: Path | dict, targets: Path | None = None) 
             "manifest_sha256": file_hash(Path(manifest)), "targets": str(Path(targets).resolve()) if targets else None,
             "targets_sha256": file_hash(Path(targets)) if targets else None, "config": config,
             "package_sha256": package_hash, "provenance": provenance, "spectra": spectra, "runs": runs}
+    if fit_selection['selections']:
+        plan['fit_selection'] = fit_selection
     plan["plan_id"] = digest(plan)
     return plan
 
@@ -230,6 +234,8 @@ def _summarize(plan: dict, output: Path, *, display="report") -> dict:
         states.append({**run, "status": state, "reason": run["blocked_reason"] or (record["reason"] if record else
                       "Saved result failed verification" if invalid else "Not executed yet")})
     summary = aggregate(plan, records)
+    if 'fit_selection' in plan:
+        summary['fit_selection'] = plan['fit_selection']
     summary["run_counts"] = dict(sorted(Counter(row["status"] for row in states).items()))
     summary["all_runs_terminal"] = all(row["status"] in engines.TERMINAL or row["blocked_reason"].startswith("duplicate_of:") for row in states)
     write_json(output / "summary.json", summary)
@@ -280,7 +286,7 @@ def run_batch(manifest: Path, config: Path | dict, output: Path, *, targets: Pat
         plan = make_plan(manifest, config, targets)
         save_plan(plan, output)
         metadata = None
-        if tns and execute:
+        if tns and execute and plan['spectra']:
             from .reporting.metadata import fetch_tns
             metadata = fetch_tns(output, plan['spectra'])
         # A readable pending log exists even while the first fit is running.

@@ -115,3 +115,20 @@ planning checks cover fixed/free-z routing and metadata withdrawal. EFOSpec's
 metadata/editor/report checks passed 38 tests, including Qt interactions. Direct
 producer-to-consumer checks passed for host_catalogue, host_lines and narrow_lines.
 No real classifiers, catalogue queries or historical-report regeneration ran.
+
+## Persistent nightly fitting choices (2026-12-09)
+
+Core suite: 351 passed, 10 optional skips. Tests cover exclusion before numerical
+staging/TNS/engine work, zero-fit all-skipped runs, exact-name persistence through
+a changed reduction, unlisted-object exclusion, unchanged-fit reuse, retained
+historical attempts, wrong-night/root and malformed-selection rejection, and
+selection audit retention on report refresh.
+
+EFOSpec's 66 focused checks include real offline Chromium JSON downloads and
+reloads, 1440/390-px layouts, regeneration from saved choices, and simulated folder
+saving/history, cancellation and stale-page conflicts. A browser-generated JSON
+selection was read by both checkouts. Native OS folder-picker permissions were
+not exercised. The 2026-12-08 report was regenerated from saved data; 207 protected
+spectra/manifests remain hash-identical. No choices were saved for that real night,
+and no real reductions, classifier searches or catalogue queries ran. Evidence:
+EFOSpec `runs/development/spectypus-selection-20261209/`.

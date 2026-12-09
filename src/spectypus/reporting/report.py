@@ -57,6 +57,8 @@ def _write_report(plan, records, states, output, *, display="report"):
 
     sources = sorted(display_sources(output, plan['spectra']), key=order)
     batches = {s.get('batch') for s in sources} - {None, ''}
+    if not batches:
+        batches = {r['document']['night'] for r in plan.get('fit_selection', {}).get('selections', [])}
     title = str(next(iter(batches))) if len(batches) == 1 else output.name
     inventory, articles, issues, report_records = [], [], [], []
     runs = []
@@ -129,6 +131,9 @@ def _write_report(plan, records, states, output, *, display="report"):
         downloads.append(download_bytes((output / filename).read_bytes(), filename, label, 'text/csv'))
     count_text = ' · '.join(f'{count} {status.replace("_", " ")}' for status, count in counts.items())
     body = f'<p class="report-summary">{len(sources)} spectra · {h(count_text)}</p>'
+    skipped = len(plan.get('fit_selection', {}).get('skipped', []))
+    if skipped:
+        body += f'<p>{skipped} spectra skipped by saved fitting choices.</p>'
     body += '<nav aria-label="Report sections"><a href="#inventory">Classifications</a><a href="#spectra">Spectra &amp; matches</a><a href="#issues">Issues</a><a href="#night-log">Final night log</a></nav>'
     body += '<section id="inventory"><h2>Classifications</h2>' + table(SUMMARY_HEADERS, inventory)
     body += '<div class="downloads">' + ''.join(downloads) + '</div></section>'

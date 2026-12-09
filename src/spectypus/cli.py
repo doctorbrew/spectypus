@@ -157,6 +157,7 @@ def main(argv: list[str] | None = None) -> int:
                                 max_runs=getattr(args, "max_runs", None), execute=args.command == "run", tns=True,
                                 display=args.display, progress=lambda line: print(line, flush=True))
         print(json.dumps({"output": str(args.output.resolve()), "objects": len(summary["objects"]), 'tns': summary.get('tns'),
+                          "skipped_spectra": len(summary.get('fit_selection', {}).get('skipped', [])),
                           "runs": summary["run_counts"], "all_runs_terminal": summary["all_runs_terminal"],
                           "html": summary["report"]["path"],
                           "invocation": summary.get("invocation"),

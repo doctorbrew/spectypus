@@ -328,3 +328,93 @@ def test_efospec_root_combines_only_displayed_science_and_checks_hashes(tmp_path
     product=previous/'products/ATold.asci';product.write_text('changed')
     with pytest.raises(ValueError,match='spectrum changed'):
         science_exports(root)
+
+
+def save_fit_selection(root, objects, revision='review-1'):
+    import hashlib
+    document = dict(schema='efospec-spectypus-selection/1', night=root.name,
+                    root_id=hashlib.sha256(str(root.resolve()).encode()).hexdigest(),
+                    revision=revision, objects=objects)
+    write_json(root/'spectypus-selection.json', document)
+    return document
+
+
+def test_saved_skip_prevents_staging_lookups_and_engine_work_even_for_direct_revision(nightly, monkeypatch):
+    reduction = make_efosc_output(nightly)
+    document = save_fit_selection(nightly, [dict(object_id='SN2026test', fit=False, reason='private')])
+    from spectypus import pipeline
+    from spectypus.reporting import metadata
+    def forbidden(*args, **kwargs):
+        raise AssertionError('Skipped object must not reach scientific staging, lookups or engines')
+    monkeypatch.setattr(pipeline.engines, 'fingerprint', forbidden)
+    monkeypatch.setattr(pipeline, 'execute_one', forbidden)
+    monkeypatch.setattr(metadata, 'fetch_tns', forbidden)
+    from spectypus import manifest
+    monkeypatch.setattr(manifest, 'spectrum_data', forbidden)
+    assert main(['night', str(reduction)]) == 0
+    output = reduction/'spectypus'
+    plan = read_json(output/'plan.json')
+    assert plan['spectra'] == [] and plan['runs'] == []
+    assert plan['fit_selection']['selections'][0]['document'] == document
+    assert plan['fit_selection']['skipped'][0]['reason'] == 'private'
+    assert read_json(output/'summary.json')['invocation']['executed'] == 0
+    assert not (output/'attempts').exists()
+    assert '1 spectra skipped by saved fitting choices.' in (output/'index.html').read_text()
+    assert '<h1>2026-10-28</h1>' in (output/'index.html').read_text()
+    assert main(['summarize', '--output', str(output)]) == 0
+    assert read_json(output/'summary.json')['fit_selection'] == plan['fit_selection']
+
+
+def test_selection_changes_reuse_unchanged_fits_and_skip_new_objects(nightly, monkeypatch):
+    reduction = make_efosc_output(nightly)
+    assert main(['night', str(nightly)]) == 0
+    output = nightly/'spectypus'
+    previous = {p: p.read_bytes() for p in (output/'attempts').rglob('record.json')}
+    # Opt in to the already fitted object. The selection receipt must not change
+    # its scientific fit identity or cause a refit.
+    save_fit_selection(nightly, [dict(object_id='SN2026test', fit=True)])
+    assert main(['night', str(nightly)]) == 0
+    assert read_json(output/'summary.json')['invocation']['reused'] == 2
+    run = read_json(reduction/'run.json')
+    new = reduction/'products/new.asci'
+    new.write_text('4000 1\n5000 2\n9000 1\n')
+    run['results'].append({**run['results'][0], 'object': 'ATnew', 'product': str(new.with_suffix('.fits'))})
+    write_json(reduction/'run.json', run)
+    assert main(['night', str(nightly), '--plan-only']) == 0
+    plan = read_json(output/'plan.json')
+    assert [s['object_id'] for s in plan['spectra']] == ['SN2026test']
+    assert plan['fit_selection']['skipped'][0]['object_id'] == 'ATnew'
+    assert all(p.read_bytes() == value for p, value in previous.items())
+
+
+def test_object_skip_survives_new_reduction_and_blocks_changed_spectrum(nightly):
+    import shutil
+    old = make_efosc_output(nightly)
+    save_fit_selection(nightly, [dict(object_id='SN2026test', fit=False, reason='private')])
+    new = old.parent.parent/'revision-2/reduction'
+    shutil.copytree(old, new)
+    run = read_json(new/'run.json')
+    for row in run['results']:
+        row['product'] = str(new/'products'/Path(row['product']).name)
+    new.joinpath('products/tSN2026test_001_f.asci').write_text('4000 9\n5000 8\n9000 3\n')
+    write_json(new/'run.json', run)
+    write_json(nightly/'nightly/current.json', dict(night=nightly.name, revision='revision-2'))
+    assert main(['night', str(nightly), '--plan-only']) == 0
+    plan = read_json(nightly/'spectypus/plan.json')
+    assert not plan['runs']
+    assert plan['fit_selection']['skipped'][0]['object_id'] == 'SN2026test'
+
+
+@pytest.mark.parametrize('bad', ['night', 'root', 'boolean', 'duplicate', 'schema'])
+def test_invalid_fit_selection_fails_before_any_plan_or_attempt(nightly, bad):
+    make_efosc_output(nightly)
+    document = save_fit_selection(nightly, [dict(object_id='SN2026test', fit=False)])
+    if bad == 'night': document['night'] = '2026-10-29'
+    if bad == 'root': document['root_id'] = 'wrong'
+    if bad == 'boolean': document['objects'][0]['fit'] = 'false'
+    if bad == 'duplicate': document['objects'] *= 2
+    if bad == 'schema': document['schema'] = 'unknown'
+    write_json(nightly/'spectypus-selection.json', document)
+    assert main(['night', str(nightly)]) == 2
+    assert not (nightly/'spectypus/plan.json').exists()
+    assert not (nightly/'spectypus/attempts').exists()
